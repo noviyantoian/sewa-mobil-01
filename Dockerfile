@@ -15,10 +15,12 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 ARG NEXT_PUBLIC_SITE_URL
 ARG NEXT_PUBLIC_ASSET_BASE_URL=""
+# TENANT_SLUG ikut dibaca saat prerender (query tenant), bukan hanya runtime.
+ARG TENANT_SLUG
 ENV NEXT_TELEMETRY_DISABLED=1 TZ=Asia/Jakarta \
-    NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} NEXT_PUBLIC_ASSET_BASE_URL=${NEXT_PUBLIC_ASSET_BASE_URL}
+    NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} NEXT_PUBLIC_ASSET_BASE_URL=${NEXT_PUBLIC_ASSET_BASE_URL} TENANT_SLUG=${TENANT_SLUG}
 RUN --mount=type=secret,id=DATABASE_URL,env=DATABASE_URL \
-    test -n "$NEXT_PUBLIC_SITE_URL" && test -n "$DATABASE_URL" \
+    test -n "$NEXT_PUBLIC_SITE_URL" && test -n "$TENANT_SLUG" && test -n "$DATABASE_URL" \
  && pnpm build \
  && mkdir -p .next/standalone/.next \
  && cp -r .next/static .next/standalone/.next/static \
