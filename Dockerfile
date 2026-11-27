@@ -1,10 +1,12 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1.10
 # sewa-mobil-01 (Next 15 standalone, pnpm 10) — satu image per tenant.
 # NEXT_PUBLIC_SITE_URL & NEXT_PUBLIC_ASSET_BASE_URL diinline saat build, jadi
 # folkadrive dan folkarent masing-masing di-build dengan build args sendiri
 # (di VPS lama folkadrive keliru menjalankan build folkarent).
-# lib/db melempar error bila DATABASE_URL kosong; build memakai nilai dummy
-# (postgres.js baru terhubung saat query, halaman DB semuanya force-dynamic).
+# Prerender saat build (mis. /_not-found) menjalankan query tenant, jadi build
+# butuh DB sungguhan: DATABASE_URL diberikan sebagai build secret Dokploy
+# (tidak tertanam di image) dan menunjuk proxy DB khusus build di docker0
+# (172.17.0.1:15436, container folkadrive-db-build-proxy).
 FROM node:22-bookworm-slim AS build
 RUN corepack enable && corepack prepare pnpm@10.14.0 --activate
 WORKDIR /app
@@ -15,8 +17,9 @@ ARG NEXT_PUBLIC_SITE_URL
 ARG NEXT_PUBLIC_ASSET_BASE_URL=""
 ENV NEXT_TELEMETRY_DISABLED=1 TZ=Asia/Jakarta \
     NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} NEXT_PUBLIC_ASSET_BASE_URL=${NEXT_PUBLIC_ASSET_BASE_URL}
-RUN test -n "$NEXT_PUBLIC_SITE_URL" \
- && DATABASE_URL=postgres://build:build@127.0.0.1:1/build pnpm build \
+RUN --mount=type=secret,id=DATABASE_URL,env=DATABASE_URL \
+    test -n "$NEXT_PUBLIC_SITE_URL" && test -n "$DATABASE_URL" \
+ && pnpm build \
  && mkdir -p .next/standalone/.next \
  && cp -r .next/static .next/standalone/.next/static \
  && cp -r public .next/standalone/public
